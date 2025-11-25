@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+# Check if we have stdin data, otherwise run pw-cli ls through pwls2json.js
+if [ -t 0 ]; then
+    # No stdin, stream from pw-cli ls through pwls2json.js
+    ./pwls2json.js < <(./pw-cli-ls) | exec jq -r --arg pattern "$1" '
+        .[] |
+        select(.attributes["node.description"]? // "" | test($pattern; "i")) |
+        .id
+    '
+else
+    # Stream from stdin
+    exec jq -r --arg pattern "$1" '
+        .[] |
+        select(.attributes["node.description"]? // "" | test($pattern; "i")) |
+        .id
+    '
+fi
