@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+
+# preamble
+PW_SAMPLE=pw-cli-ls.sample
+[ -f "$PW_SAMPLE" ] && echo "$(wc -l "$PW_SAMPLE") before" >&2
+
+./pw-cli-ls >pw-cli-ls.sample
+
+# postamble
+echo "$(wc -l "$PW_SAMPLE") after" >&2
