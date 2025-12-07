@@ -11,7 +11,7 @@ export interface Header {
 	type: string
 }
 
-export type Attributes = Record<string, string>
+export type Attributes = Record<string, any>
 
 export class PwDevice {
 	id: number
@@ -37,8 +37,21 @@ export class PwDevice {
 		yamlLines.push(`- id: ${this.id}`)
 		yamlLines.push(`  type: ${this.type}`)
 
+		const formatValue = (val: any, indent: string = ""): string => {
+			if (typeof val === "string") {
+				return `"${val}"`
+			} else if (typeof val === "object" && val !== null) {
+				const nestedLines: string[] = []
+				for (const [k, v] of Object.entries(val)) {
+					nestedLines.push(`${indent}  ${k}: ${formatValue(v, indent + "  ")}`)
+				}
+				return `\n${nestedLines.join("\n")}`
+			}
+			return String(val)
+		}
+
 		for (const [key, value] of Object.entries(this.attributes)) {
-			yamlLines.push(`  ${key}: "${value}"`)
+			yamlLines.push(`  ${key}: ${formatValue(value, "  ")}`)
 		}
 
 		return yamlLines.join("\n")
@@ -157,7 +170,24 @@ export function parseAttributeLine(line: string, attributes: Attributes = {}): A
 		throw new Error(`Failed to parse attribute line: "${line}"`)
 	}
 
-	attributes[match[1]] = match[2]
+	const key = match[1]
+	const value = match[2]
+
+	if (key.includes(".")) {
+		const parts = key.split(".")
+		let current: any = attributes
+		for (let i = 0; i < parts.length - 1; i++) {
+			const part = parts[i]
+			if (!current[part]) {
+				current[part] = {}
+			}
+			current = current[part]
+		}
+		current[parts[parts.length - 1]] = value
+	} else {
+		attributes[key] = value
+	}
+
 	return attributes
 }
 
