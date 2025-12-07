@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { listDetected, parseItems, Item, Attribute } from "./list.js";
+import { listDetected, parseItems, Item } from "./list.js";
 
 async function main(): Promise<void> {
   const pattern = process.argv[2];
@@ -14,10 +14,7 @@ async function main(): Promise<void> {
   const items: Item[] = [];
 
   for await (const item of parseItems()) {
-    const description = item.attributes.find((attr: Attribute) =>
-      attr.key === "node.description"
-    )?.value ||
-      "";
+    const description = item.attributes["node.description"] || "";
 
     if (regex.test(description)) {
       console.log(item.id);

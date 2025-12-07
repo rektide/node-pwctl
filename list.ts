@@ -9,16 +9,41 @@ export interface Header {
   type: string;
 }
 
-export interface Attribute {
-  key: string;
-  value: string;
-}
+export type Attributes = Record<string, string>;
 
-export interface Item {
+export class PwDevice {
   id: number;
   type: string;
-  attributes: Attribute[];
+  attributes: Attributes;
+
+  constructor(id: number, type: string, attributes: Attributes = {}) {
+    this.id = id;
+    this.type = type;
+    this.attributes = attributes;
+  }
+
+  toJSON(): Record<string, any> {
+    return {
+      id: this.id,
+      type: this.type,
+      attributes: this.attributes,
+    };
+  }
+
+  toYAML(): string {
+    const yamlLines: string[] = [];
+    yamlLines.push(`- id: ${this.id}`);
+    yamlLines.push(`  type: ${this.type}`);
+
+    for (const [key, value] of Object.entries(this.attributes)) {
+      yamlLines.push(`  ${key}: "${value}"`);
+    }
+
+    return yamlLines.join("\n");
+  }
 }
+
+export interface Item extends PwDevice { }
 
 export function readStdinLines(): AsyncIterable<string> {
   return createInterface({
@@ -65,17 +90,18 @@ export function parseHeaderLine(line: string): Header {
   };
 }
 
-export function parseAttributeLine(line: string): Attribute {
+export function parseAttributeLine(
+  line: string,
+  attributes: Attributes = {},
+): Attributes {
   const trimmed = line.trim();
   const match = trimmed.match(/^([\w.]+)\s*=\s*"([^"]*)"$/);
   if (!match) {
     throw new Error(`Failed to parse attribute line: "${line}"`);
   }
 
-  return {
-    key: match[1],
-    value: match[2],
-  };
+  attributes[match[1]] = match[2];
+  return attributes;
 }
 
 export function isHeaderLine(line: string): boolean {
@@ -85,32 +111,29 @@ export function isHeaderLine(line: string): boolean {
 
 export async function* parseItems(
   lines: AsyncIterable<string> = listDetected(),
-): AsyncGenerator<Item> {
-  let currentItem: Item | null = null;
+): AsyncGenerator<PwDevice> {
+  let currentPwDevice: PwDevice | null = null;
 
   for await (const line of lines) {
     if (isHeaderLine(line)) {
-      if (currentItem) {
-        yield currentItem;
+      if (currentPwDevice) {
+        yield currentPwDevice;
       }
 
       const header = parseHeaderLine(line);
-      currentItem = {
-        id: header.id,
-        type: header.type,
-        attributes: [],
-      };
+      currentPwDevice = new PwDevice(header.id, header.type, {});
     } else {
-      const attr = parseAttributeLine(line);
-      if (!currentItem) {
-        throw new Error(`Attribute line "${line}" found without preceding header`);
+      if (!currentPwDevice) {
+        throw new Error(
+          `Attribute line "${line}" found without preceding header`,
+        );
       }
-      
-      currentItem.attributes.push(attr);
+
+      parseAttributeLine(line, currentPwDevice.attributes);
     }
   }
 
-  if (currentItem) {
-    yield currentItem;
+  if (currentPwDevice) {
+    yield currentPwDevice;
   }
 }
