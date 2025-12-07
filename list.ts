@@ -3,6 +3,7 @@
 import * as process from "node:process";
 import { createInterface } from "node:readline";
 import { spawn } from "child_process";
+import { cli, define } from "gunshi";
 
 export interface Header {
   id: number;
@@ -137,3 +138,48 @@ export async function* parseItems(
     yield currentPwDevice;
   }
 }
+
+const listCommand = define({
+  name: "list",
+  main: true,
+  description: "List PipeWire devices",
+  options: {
+    yaml: {
+      type: "boolean",
+      description: "Output in YAML format instead of JSON",
+      default: false,
+    },
+  },
+  async run({ yaml }: { yaml: boolean }): Promise<void> {
+    const items = [];
+
+    for await (const item of parseItems()) {
+      items.push(item);
+    }
+
+    if (yaml) {
+      for (const item of items) {
+        console.log(item.toYAML());
+      }
+    } else {
+      console.log(
+        JSON.stringify(
+          items.map((item) => item.toJSON()),
+          null,
+          2,
+        ),
+      );
+    }
+  },
+});
+
+const program = {
+  name: "pwctl",
+  version: "1.0.0",
+  description: "PipeWire control tools",
+  subCommands: {
+    list: listCommand,
+  },
+};
+
+await cli(process.argv.slice(2), listCommand, program).catch(console.error);
