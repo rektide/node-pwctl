@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 
-import { parseItems } from "./list.js"
+import { parseItems, Item, Attribute } from "./list.js"
 
-async function main() {
-	const items = []
+interface JsonItem {
+	id: number;
+	type: string;
+	attributes: Record<string, string>;
+}
+
+async function main(): Promise<void> {
+	const items: JsonItem[] = []
 	
 	for await (const item of parseItems()) {
-		const jsonItem = {
+		const jsonItem: JsonItem = {
 			id: item.id,
 			type: item.type,
 			attributes: {}

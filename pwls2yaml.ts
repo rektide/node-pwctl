@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
-import { parseItems } from "./list.js"
+import { parseItems, Item, Attribute } from "./list.js"
 
-function toYaml(item) {
-	const yamlLines = []
+function toYaml(item: Item): string {
+	const yamlLines: string[] = []
 	yamlLines.push(`- id: ${item.id}`)
 	yamlLines.push(`  type: ${item.type}`)
 
@@ -14,7 +14,7 @@ function toYaml(item) {
 	return yamlLines.join("\n")
 }
 
-async function main() {
+async function main(): Promise<void> {
 	for await (const item of parseItems()) {
 		console.log(toYaml(item))
 	}

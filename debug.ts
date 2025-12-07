@@ -1,9 +1,11 @@
-import { createInterface } from 'readline';
+#!/usr/bin/env node
 
-async function main() {
+import { createInterface } from "readline";
+
+async function main(): Promise<void> {
   const rl = createInterface({
     input: process.stdin,
-    crlfDelay: Infinity
+    crlfDelay: Infinity,
   });
 
   let count = 0;
