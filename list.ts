@@ -3,6 +3,7 @@
 import * as process from "node:process";
 import { createInterface } from "node:readline";
 import { spawn } from "child_process";
+import { promises as fs } from "node:fs";
 import { cli, define } from "gunshi";
 
 export interface Header {
@@ -42,20 +43,40 @@ export class PwDevice {
 
     return yamlLines.join("\n");
   }
+
+  static async *parsePwDevices(
+    lines: AsyncIterable<string> = listDetected(),
+  ): AsyncGenerator<PwDevice> {
+    let currentPwDevice: PwDevice | null = null;
+
+    for await (const line of lines) {
+      if (isHeaderLine(line)) {
+        if (currentPwDevice) {
+          yield currentPwDevice;
+        }
+
+        const header = parseHeaderLine(line);
+        currentPwDevice = new PwDevice(header.id, header.type, {});
+      } else {
+        if (!currentPwDevice) {
+          throw new Error(`Attribute line "${line}" found without preceding header`);
+        }
+
+        parseAttributeLine(line, currentPwDevice.attributes);
+      }
+    }
+
+    if (currentPwDevice) {
+      yield currentPwDevice;
+    }
+  }
 }
 
-export interface Item extends PwDevice { }
+export interface Device extends PwDevice {}
 
-export function readStdinLines(): AsyncIterable<string> {
-  return createInterface({
-    input: process.stdin,
-    crlfDelay: Infinity,
-  });
-}
+export const parsePwDevices = PwDevice.parsePwDevices;
 
-export function readLinesFromStream(
-  stream: NodeJS.ReadableStream,
-): AsyncIterable<string> {
+export function readLines(stream: NodeJS.ReadableStream = process.stdin): AsyncIterable<string> {
   return createInterface({
     input: stream,
     crlfDelay: Infinity,
@@ -67,14 +88,14 @@ export function listCurrent(): AsyncIterable<string> {
     stdio: ["ignore", "pipe", "inherit"],
   });
 
-  return readLinesFromStream(child.stdout!);
+  return readLines(child.stdout!);
 }
 
 export function listDetected(): AsyncIterable<string> {
   if (process.stdin.isTTY) {
     return listCurrent();
   } else {
-    return readStdinLines();
+    return readLines();
   }
 }
 
@@ -91,10 +112,7 @@ export function parseHeaderLine(line: string): Header {
   };
 }
 
-export function parseAttributeLine(
-  line: string,
-  attributes: Attributes = {},
-): Attributes {
+export function parseAttributeLine(line: string, attributes: Attributes = {}): Attributes {
   const trimmed = line.trim();
   const match = trimmed.match(/^([\w.]+)\s*=\s*"([^"]*)"$/);
   if (!match) {
@@ -110,36 +128,7 @@ export function isHeaderLine(line: string): boolean {
   return trimmed.startsWith("id ");
 }
 
-export async function* parseItems(
-  lines: AsyncIterable<string> = listDetected(),
-): AsyncGenerator<PwDevice> {
-  let currentPwDevice: PwDevice | null = null;
-
-  for await (const line of lines) {
-    if (isHeaderLine(line)) {
-      if (currentPwDevice) {
-        yield currentPwDevice;
-      }
-
-      const header = parseHeaderLine(line);
-      currentPwDevice = new PwDevice(header.id, header.type, {});
-    } else {
-      if (!currentPwDevice) {
-        throw new Error(
-          `Attribute line "${line}" found without preceding header`,
-        );
-      }
-
-      parseAttributeLine(line, currentPwDevice.attributes);
-    }
-  }
-
-  if (currentPwDevice) {
-    yield currentPwDevice;
-  }
-}
-
-const listCommand = define({
+export const listCommand = define({
   name: "list",
   main: true,
   description: "List PipeWire devices",
@@ -150,14 +139,14 @@ const listCommand = define({
       default: false,
     },
   },
-  async run({ yaml }: { yaml: boolean }): Promise<void> {
+  async run(ctx: any): Promise<void> {
     const items = [];
 
-    for await (const item of parseItems()) {
+    for await (const item of PwDevice.parsePwDevices()) {
       items.push(item);
     }
 
-    if (yaml) {
+    if (ctx.opts.yaml) {
       for (const item of items) {
         console.log(item.toYAML());
       }
@@ -182,4 +171,10 @@ const program = {
   },
 };
 
-await cli(process.argv.slice(2), listCommand, program).catch(console.error);
+fs.realpath(process.argv[1]).then(resolvedPath => {
+  if (import.meta.url === `file://${resolvedPath}`) {
+    cli(process.argv.slice(2), listCommand, program).catch(console.error);
+  }
+}).catch(() => {
+  // If realpath fails, just continue without running CLI
+});
