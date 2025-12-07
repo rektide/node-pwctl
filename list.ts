@@ -2,9 +2,9 @@
 
 import * as process from "node:process";
 import { createInterface } from "node:readline";
-import { spawn } from "child_process";
-import { promises as fs } from "node:fs";
-import { cli, define } from "gunshi";
+import { spawn } from "node:child_process";
+import { define } from "gunshi";
+import { runCommandIfMain } from "./pwctl.ts";
 
 export interface Header {
   id: number;
@@ -162,19 +162,4 @@ export const listCommand = define({
   },
 });
 
-const program = {
-  name: "pwctl",
-  version: "1.0.0",
-  description: "PipeWire control tools",
-  subCommands: {
-    list: listCommand,
-  },
-};
-
-fs.realpath(process.argv[1]).then(resolvedPath => {
-  if (import.meta.url === `file://${resolvedPath}`) {
-    cli(process.argv.slice(2), listCommand, program).catch(console.error);
-  }
-}).catch(() => {
-  // If realpath fails, just continue without running CLI
-});
+runCommandIfMain(import.meta, listCommand);

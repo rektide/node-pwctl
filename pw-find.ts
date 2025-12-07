@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { listDetected, parseItems, Item } from "./list.js";
+import { parsePwDevices } from "./list.ts";
 
 async function main(): Promise<void> {
   const pattern = process.argv[2];
@@ -11,9 +11,8 @@ async function main(): Promise<void> {
   }
 
   const regex = new RegExp(pattern, "i");
-  const items: Item[] = [];
 
-  for await (const item of parseItems()) {
+  for await (const item of parsePwDevices()) {
     const description = item.attributes["node.description"] || "";
 
     if (regex.test(description)) {
