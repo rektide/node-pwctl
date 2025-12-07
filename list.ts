@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-import process from "node:process";
+import * as process from "node:process";
 import { createInterface } from "node:readline";
-import { spawn, ChildProcessWithoutNullStreams } from "child_process";
+import { spawn } from "child_process";
 
 export interface Header {
   id: number;
@@ -20,48 +20,44 @@ export interface Item {
   attributes: Attribute[];
 }
 
-export async function* readStdinLines(): AsyncGenerator<string> {
-  const rl = createInterface({
+export function readStdinLines(): AsyncIterable<string> {
+  return createInterface({
     input: process.stdin,
     crlfDelay: Infinity,
   });
-
-  for await (const line of rl) {
-    yield line;
-  }
 }
 
-export async function* readLinesFromStream(stream: NodeJS.ReadableStream): AsyncGenerator<string> {
-  const rl = createInterface({
+export function readLinesFromStream(
+  stream: NodeJS.ReadableStream,
+): AsyncIterable<string> {
+  return createInterface({
     input: stream,
     crlfDelay: Infinity,
   });
-
-  for await (const line of rl) {
-    yield line;
-  }
 }
 
-export async function* listCurrent(): AsyncGenerator<string> {
+export function listCurrent(): AsyncIterable<string> {
   const child = spawn("pw-cli", ["ls"], {
     stdio: ["ignore", "pipe", "inherit"],
   });
 
-  yield* readLinesFromStream(child.stdout!);
+  return readLinesFromStream(child.stdout!);
 }
 
-export async function* listDetected(): AsyncGenerator<string> {
+export function listDetected(): AsyncIterable<string> {
   if (process.stdin.isTTY) {
-    yield* listCurrent();
+    return listCurrent();
   } else {
-    yield* readStdinLines();
+    return readStdinLines();
   }
 }
 
-export function parseHeaderLine(line: string): Header | null {
+export function parseHeaderLine(line: string): Header {
   const trimmed = line.trim();
   const match = trimmed.match(/^id\s+(\d+),\s+type\s+(.+)$/);
-  if (!match) return null;
+  if (!match) {
+    throw new Error(`Failed to parse header line: "${line}"`);
+  }
 
   return {
     id: parseInt(match[1]),
@@ -69,10 +65,12 @@ export function parseHeaderLine(line: string): Header | null {
   };
 }
 
-export function parseAttributeLine(line: string): Attribute | null {
+export function parseAttributeLine(line: string): Attribute {
   const trimmed = line.trim();
   const match = trimmed.match(/^([\w.]+)\s*=\s*"([^"]*)"$/);
-  if (!match) return null;
+  if (!match) {
+    throw new Error(`Failed to parse attribute line: "${line}"`);
+  }
 
   return {
     key: match[1],
@@ -85,7 +83,9 @@ export function isHeaderLine(line: string): boolean {
   return trimmed.startsWith("id ");
 }
 
-export async function* parseItems(lines: AsyncGenerator<string> = listDetected()): AsyncGenerator<Item> {
+export async function* parseItems(
+  lines: AsyncIterable<string> = listDetected(),
+): AsyncGenerator<Item> {
   let currentItem: Item | null = null;
 
   for await (const line of lines) {
@@ -95,18 +95,18 @@ export async function* parseItems(lines: AsyncGenerator<string> = listDetected()
       }
 
       const header = parseHeaderLine(line);
-      if (header) {
-        currentItem = {
-          id: header.id,
-          type: header.type,
-          attributes: [],
-        };
-      }
+      currentItem = {
+        id: header.id,
+        type: header.type,
+        attributes: [],
+      };
     } else {
       const attr = parseAttributeLine(line);
-      if (attr && currentItem) {
-        currentItem.attributes.push(attr);
+      if (!currentItem) {
+        throw new Error(`Attribute line "${line}" found without preceding header`);
       }
+      
+      currentItem.attributes.push(attr);
     }
   }
 
