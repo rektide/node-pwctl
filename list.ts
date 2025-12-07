@@ -1,165 +1,165 @@
 #!/usr/bin/env node
 
-import * as process from "node:process";
-import { createInterface } from "node:readline";
-import { spawn } from "node:child_process";
-import { define } from "gunshi";
-import { runCommandIfMain } from "./pwctl.ts";
+import * as process from "node:process"
+import { createInterface } from "node:readline"
+import { spawn } from "node:child_process"
+import { define } from "gunshi"
+import { runCommandIfMain } from "./pwctl.ts"
 
 export interface Header {
-  id: number;
-  type: string;
+	id: number
+	type: string
 }
 
-export type Attributes = Record<string, string>;
+export type Attributes = Record<string, string>
 
 export class PwDevice {
-  id: number;
-  type: string;
-  attributes: Attributes;
+	id: number
+	type: string
+	attributes: Attributes
 
-  constructor(id: number, type: string, attributes: Attributes = {}) {
-    this.id = id;
-    this.type = type;
-    this.attributes = attributes;
-  }
+	constructor(id: number, type: string, attributes: Attributes = {}) {
+		this.id = id
+		this.type = type
+		this.attributes = attributes
+	}
 
-  toJSON(): Record<string, any> {
-    return {
-      id: this.id,
-      type: this.type,
-      attributes: this.attributes,
-    };
-  }
+	toJSON(): Record<string, any> {
+		return {
+			id: this.id,
+			type: this.type,
+			attributes: this.attributes,
+		}
+	}
 
-  toYAML(): string {
-    const yamlLines: string[] = [];
-    yamlLines.push(`- id: ${this.id}`);
-    yamlLines.push(`  type: ${this.type}`);
+	toYAML(): string {
+		const yamlLines: string[] = []
+		yamlLines.push(`- id: ${this.id}`)
+		yamlLines.push(`  type: ${this.type}`)
 
-    for (const [key, value] of Object.entries(this.attributes)) {
-      yamlLines.push(`  ${key}: "${value}"`);
-    }
+		for (const [key, value] of Object.entries(this.attributes)) {
+			yamlLines.push(`  ${key}: "${value}"`)
+		}
 
-    return yamlLines.join("\n");
-  }
+		return yamlLines.join("\n")
+	}
 
-  static async *parsePwDevices(
-    lines: AsyncIterable<string> = listDetected(),
-  ): AsyncGenerator<PwDevice> {
-    let currentPwDevice: PwDevice | null = null;
+	static async *parsePwDevices(
+		lines: AsyncIterable<string> = listDetected(),
+	): AsyncGenerator<PwDevice> {
+		let currentPwDevice: PwDevice | null = null
 
-    for await (const line of lines) {
-      if (isHeaderLine(line)) {
-        if (currentPwDevice) {
-          yield currentPwDevice;
-        }
+		for await (const line of lines) {
+			if (isHeaderLine(line)) {
+				if (currentPwDevice) {
+					yield currentPwDevice
+				}
 
-        const header = parseHeaderLine(line);
-        currentPwDevice = new PwDevice(header.id, header.type, {});
-      } else {
-        if (!currentPwDevice) {
-          throw new Error(`Attribute line "${line}" found without preceding header`);
-        }
+				const header = parseHeaderLine(line)
+				currentPwDevice = new PwDevice(header.id, header.type, {})
+			} else {
+				if (!currentPwDevice) {
+					throw new Error(`Attribute line "${line}" found without preceding header`)
+				}
 
-        parseAttributeLine(line, currentPwDevice.attributes);
-      }
-    }
+				parseAttributeLine(line, currentPwDevice.attributes)
+			}
+		}
 
-    if (currentPwDevice) {
-      yield currentPwDevice;
-    }
-  }
+		if (currentPwDevice) {
+			yield currentPwDevice
+		}
+	}
 }
 
 export interface Device extends PwDevice {}
 
-export const parsePwDevices = PwDevice.parsePwDevices;
+export const parsePwDevices = PwDevice.parsePwDevices
 
 export function readLines(stream: NodeJS.ReadableStream = process.stdin): AsyncIterable<string> {
-  return createInterface({
-    input: stream,
-    crlfDelay: Infinity,
-  });
+	return createInterface({
+		input: stream,
+		crlfDelay: Infinity,
+	})
 }
 
 export function listCurrent(): AsyncIterable<string> {
-  const child = spawn("pw-cli", ["ls"], {
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+	const child = spawn("pw-cli", ["ls"], {
+		stdio: ["ignore", "pipe", "inherit"],
+	})
 
-  return readLines(child.stdout!);
+	return readLines(child.stdout!)
 }
 
 export function listDetected(): AsyncIterable<string> {
-  if (process.stdin.isTTY) {
-    return listCurrent();
-  } else {
-    return readLines();
-  }
+	if (process.stdin.isTTY) {
+		return listCurrent()
+	} else {
+		return readLines()
+	}
 }
 
 export function parseHeaderLine(line: string): Header {
-  const trimmed = line.trim();
-  const match = trimmed.match(/^id\s+(\d+),\s+type\s+(.+)$/);
-  if (!match) {
-    throw new Error(`Failed to parse header line: "${line}"`);
-  }
+	const trimmed = line.trim()
+	const match = trimmed.match(/^id\s+(\d+),\s+type\s+(.+)$/)
+	if (!match) {
+		throw new Error(`Failed to parse header line: "${line}"`)
+	}
 
-  return {
-    id: parseInt(match[1]),
-    type: match[2],
-  };
+	return {
+		id: parseInt(match[1]),
+		type: match[2],
+	}
 }
 
 export function parseAttributeLine(line: string, attributes: Attributes = {}): Attributes {
-  const trimmed = line.trim();
-  const match = trimmed.match(/^([\w.]+)\s*=\s*"([^"]*)"$/);
-  if (!match) {
-    throw new Error(`Failed to parse attribute line: "${line}"`);
-  }
+	const trimmed = line.trim()
+	const match = trimmed.match(/^([\w.]+)\s*=\s*"([^"]*)"$/)
+	if (!match) {
+		throw new Error(`Failed to parse attribute line: "${line}"`)
+	}
 
-  attributes[match[1]] = match[2];
-  return attributes;
+	attributes[match[1]] = match[2]
+	return attributes
 }
 
 export function isHeaderLine(line: string): boolean {
-  const trimmed = line.trim();
-  return trimmed.startsWith("id ");
+	const trimmed = line.trim()
+	return trimmed.startsWith("id ")
 }
 
 export const listCommand = define({
-  name: "list",
-  main: true,
-  description: "List PipeWire devices",
-  options: {
-    yaml: {
-      type: "boolean",
-      description: "Output in YAML format instead of JSON",
-      default: false,
-    },
-  },
-  async run(ctx: any): Promise<void> {
-    const items = [];
+	name: "list",
+	main: true,
+	description: "List PipeWire devices",
+	options: {
+		yaml: {
+			type: "boolean",
+			description: "Output in YAML format instead of JSON",
+			default: false,
+		},
+	},
+	async run(ctx: any): Promise<void> {
+		const items = []
 
-    for await (const item of PwDevice.parsePwDevices()) {
-      items.push(item);
-    }
+		for await (const item of PwDevice.parsePwDevices()) {
+			items.push(item)
+		}
 
-    if (ctx.opts.yaml) {
-      for (const item of items) {
-        console.log(item.toYAML());
-      }
-    } else {
-      console.log(
-        JSON.stringify(
-          items.map((item) => item.toJSON()),
-          null,
-          2,
-        ),
-      );
-    }
-  },
-});
+		if (ctx.opts.yaml) {
+			for (const item of items) {
+				console.log(item.toYAML())
+			}
+		} else {
+			console.log(
+				JSON.stringify(
+					items.map((item) => item.toJSON()),
+					null,
+					2,
+				),
+			)
+		}
+	},
+})
 
-runCommandIfMain(import.meta, listCommand);
+runCommandIfMain(import.meta, listCommand)
