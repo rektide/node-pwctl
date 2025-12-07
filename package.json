@@ -1,28 +1,30 @@
 {
-	"name": "pw-volset",
+	"name": "pwctl",
 	"version": "1.0.0",
 	"description": "Tools for setting volume & other pipewire config",
-	"main": "dist/list.js",
+	"main": "pwctl.ts",
 	"bin": {
-		"pwctl": "./dist/list.js"
+		"pwctl": "./dist/pwctl.js"
 	},
 	"scripts": {
 		"test": "echo \"Error: no test specified\" && exit 1",
+		"format": "oxfmt",
 		"build": "tsc",
 		"dev": "tsc --watch"
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://archive.voodoowarez.com/yamlpick"
+		"url": "https://archive.voodoowarez.com/pwctl"
 	},
 	"keywords": [],
 	"author": "jauntywunderkind",
 	"license": "MIT",
 	"type": "module",
-	"module": "dist/list.js",
+	"module": "pwctl.ts",
 	"esm": true,
 	"devDependencies": {
 		"@types/node": "^24.10.1",
+		"oxfmt": "^0.16.0",
 		"typescript": "^5.9.3"
 	},
 	"dependencies": {
