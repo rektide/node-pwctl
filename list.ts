@@ -152,7 +152,7 @@ export function parseHeaderLine(line: string): Header {
 
 export function parseAttributeLine(line: string, attributes: Attributes = {}): Attributes {
 	const trimmed = line.trim()
-	const match = trimmed.match(/^([\w.]+)\s*=\s*"([^"]*)"$/)
+	const match = trimmed.match(/^([\w.-]+)\s*=\s*"([^"]*)"$/)
 	if (!match) {
 		throw new Error(`Failed to parse attribute line: "${line}"`)
 	}
