@@ -44,6 +44,11 @@ export class PwDevice {
 		return yamlLines.join("\n")
 	}
 
+	toJSONString(options?: { prefix?: string; suffix?: string }): string {
+		const json = JSON.stringify(this.toJSON(), null, "\t")
+		return (options?.prefix || "") + json + (options?.suffix || "")
+	}
+
 	static async *parsePwDevices(
 		lines: AsyncIterable<string> = listDetected(),
 	): AsyncGenerator<PwDevice> {
@@ -70,11 +75,44 @@ export class PwDevice {
 			yield currentPwDevice
 		}
 	}
+
+	static async *toJSONLines(devices: AsyncIterable<PwDevice>): AsyncGenerator<string> {
+		let previousDevice: PwDevice | null = null
+		let first = true
+
+		for await (const device of devices) {
+			if (previousDevice) {
+				const suffix = first ? "" : ","
+				const prefix = first ? "[" : ""
+				yield previousDevice.toJSONString({ prefix, suffix })
+				first = false
+			}
+			previousDevice = device
+		}
+
+		if (previousDevice) {
+			if (first) {
+				yield "[" + previousDevice.toJSONString() + "\n]"
+			} else {
+				yield previousDevice.toJSONString() + "\n]"
+			}
+		} else {
+			yield "[]"
+		}
+	}
+
+	static async *toYAMLLines(devices: AsyncIterable<PwDevice>): AsyncGenerator<string> {
+		for await (const device of devices) {
+			yield device.toYAML()
+		}
+	}
 }
 
-export interface Device extends PwDevice {}
-
 export const parsePwDevices = PwDevice.parsePwDevices
+export const toJSONLines = PwDevice.toJSONLines
+export const toYAMLLines = PwDevice.toYAMLLines
+
+export interface Device extends PwDevice {}
 
 export function readLines(stream: NodeJS.ReadableStream = process.stdin): AsyncIterable<string> {
 	return createInterface({
@@ -132,7 +170,7 @@ export const listCommand = define({
 	name: "list",
 	main: true,
 	description: "List PipeWire devices",
-	options: {
+	args: {
 		yaml: {
 			type: "boolean",
 			description: "Output in YAML format instead of JSON",
@@ -140,24 +178,12 @@ export const listCommand = define({
 		},
 	},
 	async run(ctx: any): Promise<void> {
-		const items = []
+		const lines = ctx.values.yaml
+			? toYAMLLines(PwDevice.parsePwDevices())
+			: toJSONLines(PwDevice.parsePwDevices())
 
-		for await (const item of PwDevice.parsePwDevices()) {
-			items.push(item)
-		}
-
-		if (ctx.opts.yaml) {
-			for (const item of items) {
-				console.log(item.toYAML())
-			}
-		} else {
-			console.log(
-				JSON.stringify(
-					items.map((item) => item.toJSON()),
-					null,
-					2,
-				),
-			)
+		for await (const line of lines) {
+			console.log(line)
 		}
 	},
 })
